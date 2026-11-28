@@ -40,8 +40,6 @@ Requires **Home Assistant 2024.11 or newer**.
 [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=tadasburovas&repository=HAEismoInfo&category=integration)
 
 1. Open the Marketplace (HACS), search for **Eismo Info** and install it.
-   Until it is listed in the default catalog: **Add from link** (custom repository) →
-   `tadasburovas/HAEismoInfo`, type **Integration**.
 2. Restart Home Assistant.
 
 ### Manual
@@ -73,7 +71,6 @@ affiliated with or endorsed by the Lithuanian Road Administration.
 ## Eismo Info Home Assistant integracija
 
 [![Validate](https://github.com/tadasburovas/HAEismoInfo/actions/workflows/validate.yml/badge.svg)](https://github.com/tadasburovas/HAEismoInfo/actions/workflows/validate.yml)
-[![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
 
 Home Assistant custom integracija, kuri naudoja viešą [eismoinfo.lt](https://eismoinfo.lt) API (Lietuvos automobilių kelių direkcijos kelių eismo informacija, **tik Lietuvos keliai**) ir
 sukuria sensorius pasirinktoms kelių orų stotelėms (KOS).
@@ -104,14 +101,12 @@ Reikalinga **Home Assistant 2024.11 arba naujesnė** (dėl Reconfigure config fl
 
 ### Diegimas
 
-#### Per HACS (rekomenduojama)
+#### Per Marketplace / HACS (rekomenduojama)
 
 [![Atidaryti HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=tadasburovas&repository=HAEismoInfo&category=integration)
 
-1. HACS → Integrations → meniu (⋮) → **Custom repositories**.
-2. Įveskite `https://github.com/tadasburovas/HAEismoInfo`, kategorija **Integration**.
-3. Susiraskite „Eismo Info“ sąraše ir įdiekite.
-4. Perkraukite Home Assistant.
+1. Atidarykite Marketplace (HACS), susiraskite „Eismo Info“ ir įdiekite.
+2. Perkraukite Home Assistant.
 
 #### Rankiniu būdu
 
