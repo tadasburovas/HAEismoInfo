@@ -1,4 +1,4 @@
-<p align="center"><img src="custom_components/eismoinfo/brand/icon.png" alt="Eismo Info" height="128"></p>
+<p align="center"><img src="custom_components/eismoinfo/brand/logo@2x.png" alt="Eismo Info" height="128"></p>
 
 # Eismo Info – Lithuanian road weather stations for Home Assistant
 
