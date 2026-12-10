@@ -18,7 +18,7 @@ API facts and history: `PLAN.md` / `CHANGES.md` (local, gitignored) – read onl
 - unique_id = station id; never change entity unique_ids.
 - strings.json = translations/en.json, plus lt.json complete (including `issues`).
 - Releases via `/ha-release`; never move a pushed tag (a lesson recorded in CHANGES.md).
-- Code/README in English (README has a Lithuanian section); talk to the user in Lithuanian.
+- README and release notes follow `/ha-docs`, in English **and** Lithuanian (same sections, changed together); code in English; talk to the user in Lithuanian.
 
 ## Verify
 `python scripts/check.py --tests` (works on Windows via `scripts/winshim`). CI: hassfest, HACS, ruff, pytest.

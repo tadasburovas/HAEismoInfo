@@ -1,67 +1,173 @@
 <p align="center"><img src="custom_components/eismoinfo/brand/logo@2x.png" alt="Eismo Info" height="128"></p>
 
-# Eismo Info – Lithuanian road weather stations for Home Assistant
+# Eismo Info
 
 [![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://github.com/hacs/integration)
 [![Validate](https://github.com/tadasburovas/HAEismoInfo/actions/workflows/validate.yml/badge.svg)](https://github.com/tadasburovas/HAEismoInfo/actions/workflows/validate.yml)
 [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=tadasburovas&repository=HAEismoInfo&category=integration)
 
-> 🇱🇹 **Lithuania only.** This integration uses the public [eismoinfo.lt](https://eismoinfo.lt) API
-> – the road traffic information service of the **Lithuanian Road Administration
-> (Lietuvos automobilių kelių direkcija)**. It only covers weather stations on **Lithuanian
-> roads** and is not useful outside Lithuania. 🇱🇹 Lietuviškas aprašymas – [žemiau](#lietuviškai).
+Home Assistant custom integration for **Lithuanian road weather stations** (KOS): air and road surface temperature, wind, precipitation, visibility, road condition, grip and road warnings for the stations you choose.
 
-Eismo Info creates sensors for the road weather stations (KOS) you choose: air and road surface
-temperature, wind, precipitation, visibility, road condition, grip, and road warnings.
-
-Requires **Home Assistant 2024.11 or newer**.
+> 🇱🇹 **Lithuania only.** Data comes from the public [eismoinfo.lt](https://eismoinfo.lt) service of the Lithuanian Road Administration (Lietuvos automobilių kelių direkcija) and covers Lithuanian roads only. Unofficial; not affiliated with or endorsed by the Lithuanian Road Administration. Lietuviškai – [žemiau](#lietuviškai).
 
 ## Features
 
-- No account or API key needed – the public eismoinfo.lt weather-conditions API is used.
-- Add any number of stations; each one becomes its own device.
-- When adding a station, the list is sorted **by distance from your Home Assistant home location**
-  (if set), so the nearest stations come first (there are ~165 in total).
-- Give each station your own name, and change the name or update interval any time in Options;
-  switch to another station with **Reconfigure**.
-- Sensors per station: air temperature, road surface temperature, dew point, wind speed
-  (average/maximum) and direction, precipitation type and amount, visibility, road condition,
-  grip coefficient, warnings, and last update time.
-- **Road hazard** binary sensor – on whenever the station reports any warning other than
-  "good"/"easy" conditions; handy for automations.
-- Optional (disabled by default, most stations don't report them): freezing point and road
-  construction temperatures at several depths.
-- Measurements a station doesn't provide show as **Unavailable**, not an ambiguous "Unknown".
-- If eismoinfo.lt is down or returns incomplete data, stations keep their last known values for
-  up to **1 hour**. A station that disappears from the API is reported in **Repairs**.
-- Diagnostics download is supported.
-
-## Installation
-
-### Home Assistant Marketplace / HACS
-
-[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=tadasburovas&repository=HAEismoInfo&category=integration)
-
-1. Open the Marketplace (HACS), search for **Eismo Info** and install it.
-2. Restart Home Assistant.
-
-### Manual
-
-Copy `custom_components/eismoinfo` to your `config/custom_components/` folder and restart.
-
-## Setup
-
-1. **Settings → Devices & services → Add integration** → search for **Eismo Info**.
-2. Pick a weather station from the list (nearest first).
-3. Optionally enter your own name for the station.
-4. Repeat for every station you want.
+- No account or API key needed.
+- Add any number of stations; each one becomes its own device with your own name.
+- The station list is sorted **by distance from your Home Assistant home location**, nearest first (~165 stations in total).
+- Sensors per station: air and road surface temperature, dew point, wind speed and direction, precipitation type and amount, visibility, road condition, grip, warnings and last update time. Precipitation and road condition icons follow the value.
+- **Road hazard** binary sensor for automations – on whenever the station reports any warning other than good conditions.
+- Measurements a station does not provide show as **Unavailable**, not an ambiguous "Unknown".
+- Survives eismoinfo.lt outages: last known values are kept for up to 1 hour; a station that disappears from the data is reported in **Repairs**.
+- Options (name, update interval), Reconfigure (switch to another station) and diagnostics download.
 
 ## Data source
 
-Data comes from the public, unauthenticated eismoinfo.lt API (Lithuanian Road Administration).
-The integration makes one shared request for all stations (every ~5 minutes by default),
-no matter how many stations you add. This is an unofficial community integration and is not
-affiliated with or endorsed by the Lithuanian Road Administration.
+The public, unauthenticated eismoinfo.lt weather-conditions API. One request returns all stations, so the integration makes a single shared request no matter how many stations you add.
+
+## Requirements
+
+- Home Assistant 2024.11 or newer. The integration icon and logo need Home Assistant 2026.3 or newer (older versions work, without an icon).
+- For distance sorting: your home location set in **Settings → System → General** (optional).
+
+## Installation
+
+### HACS (recommended)
+
+[![Open your Home Assistant instance and open this repository inside HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=tadasburovas&repository=HAEismoInfo&category=integration)
+
+1. Click the button above, or open **HACS** and search for **Eismo Info**.
+2. Click **Download**.
+3. Restart Home Assistant.
+
+### Manual
+
+1. Copy `custom_components/eismoinfo` into your `config/custom_components/` folder.
+2. Restart Home Assistant.
+
+## Configuration
+
+[![Open your Home Assistant instance and start setting up Eismo Info.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=eismoinfo)
+
+1. Click the button above, or go to **Settings → Devices & services → Add integration** and search for **Eismo Info**.
+2. Fill in the fields:
+
+   | Field | Description |
+   |---|---|
+   | Station | Road weather station, nearest first |
+   | Name | Optional; the station's own name is used if left empty |
+
+3. Repeat for every station you want.
+
+### Options
+
+**Settings → Devices & services → Eismo Info → Configure** on a station: its name and the update interval (60–3600 s, default 300 s).
+
+### Reconfigure
+
+Switch an entry to another station with **Reconfigure** (⋮ menu) – the name and settings are kept; the old station's device and entities are removed.
+
+## Entities
+
+| Entity | Type | Description | Default |
+|---|---|---|---|
+| Air temperature | sensor | °C | ✅ |
+| Road surface temperature | sensor | °C | ✅ |
+| Dew point | sensor | °C | ✅ |
+| Average / Maximum wind speed | sensor | m/s | ✅ |
+| Wind direction | sensor | Text from eismoinfo.lt | ✅ |
+| Precipitation type | sensor | Text from eismoinfo.lt | ✅ |
+| Precipitation amount | sensor | mm | ✅ |
+| Visibility | sensor | m | ✅ |
+| Road condition | sensor | Text from eismoinfo.lt, e.g. `Sausa`, `Šlapia` | ✅ |
+| Friction coefficient | sensor | 0–1 | ✅ |
+| Warnings | sensor | Current road warnings | ✅ |
+| Last update | sensor | When the station last measured | ✅ |
+| Road hazard | binary_sensor | On when any warning other than good conditions is reported | ✅ |
+| Freezing point | sensor | °C, reported by few stations | ❌ |
+| Construction temperature 7–200 cm | sensor | °C at 7, 20, 50, 80, 110, 140, 170 and 200 cm; reported by few stations | ❌ |
+
+## Data updates
+
+- All stations are fetched together every 300 seconds by default (60–3600 s in Options; with several stations the fastest interval wins).
+- If eismoinfo.lt is down or returns an empty or partial list, a station keeps its last known values for up to **1 hour**; only then do its entities become unavailable.
+- A station missing from the data raises a **Repairs** issue, which clears automatically when it returns.
+
+## Examples
+
+Dashboard card (replace `my_station` with your entity id prefix):
+
+```yaml
+type: entities
+title: Road weather
+entities:
+  - entity: sensor.my_station_air_temperature
+  - entity: sensor.my_station_road_surface_temperature
+  - entity: sensor.my_station_road_condition
+  - entity: binary_sensor.my_station_road_hazard
+  - entity: sensor.my_station_last_update
+```
+
+Notify when the road becomes hazardous:
+
+```yaml
+automation:
+  - alias: "Road hazard warning"
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.my_station_road_hazard
+        to: "on"
+    actions:
+      - action: notify.notify
+        data:
+          message: "Road hazard: {{ states('sensor.my_station_warnings') }}"
+```
+
+## Known limitations
+
+- Lithuanian roads only.
+- Many stations do not measure everything (dew point, freezing point, construction temperatures); those entities stay unavailable.
+- Text values (wind direction, precipitation type, road condition) are passed through in Lithuanian as eismoinfo.lt provides them.
+- eismoinfo.lt updates station data roughly every 5–10 minutes, so a shorter update interval does not give fresher data.
+
+## Troubleshooting
+
+### A station is unavailable or listed in Repairs
+
+The station stopped appearing in the eismoinfo.lt data (maintenance or removed from the network). Its entities recover automatically when it returns; otherwise use **Reconfigure** to pick another station.
+
+### Debug logging
+
+```yaml
+logger:
+  logs:
+    custom_components.eismoinfo: debug
+```
+
+### Diagnostics
+
+**Settings → Devices & services → Eismo Info → ⋮ → Download diagnostics** on the station, and attach the file to an [issue](https://github.com/tadasburovas/HAEismoInfo/issues).
+
+## Removing the integration
+
+1. **Settings → Devices & services → Eismo Info → ⋮ → Delete** for each station.
+2. Remove it in **HACS** (or delete `custom_components/eismoinfo`) and restart Home Assistant.
+
+## Technical details
+
+<details>
+<summary>How it works</summary>
+
+- Endpoint: `GET https://eismoinfo.lt/weather-conditions-service` – a JSON list of all stations; query parameters are ignored by the service.
+- One coordinator is shared by all config entries; it is not owned by any single entry, so removing one station does not stop updates for the others.
+- Values arrive as strings or empty strings and are converted to numbers, with missing values becoming unavailable.
+- The road hazard sensor treats warning codes `GS` and `NMS` (good / easy conditions) as no hazard.
+
+</details>
+
+## Changelog
+
+See [GitHub Releases](https://github.com/tadasburovas/HAEismoInfo/releases).
 
 ## License
 
@@ -71,99 +177,100 @@ affiliated with or endorsed by the Lithuanian Road Administration.
 
 # Lietuviškai
 
-## Eismo Info Home Assistant integracija
+Home Assistant integracija **Lietuvos kelių orų stotelėms** (KOS): oro ir kelio dangos temperatūra, vėjas, krituliai, matomumas, kelio danga, sukibimas ir įspėjimai pasirinktoms stotelėms.
 
-[![Validate](https://github.com/tadasburovas/HAEismoInfo/actions/workflows/validate.yml/badge.svg)](https://github.com/tadasburovas/HAEismoInfo/actions/workflows/validate.yml)
+> Duomenys imami iš viešos Lietuvos automobilių kelių direkcijos paslaugos [eismoinfo.lt](https://eismoinfo.lt), tik Lietuvos keliai. Neoficiali integracija, nesusijusi su Kelių direkcija.
 
-Home Assistant custom integracija, kuri naudoja viešą [eismoinfo.lt](https://eismoinfo.lt) API (Lietuvos automobilių kelių direkcijos kelių eismo informacija, **tik Lietuvos keliai**) ir
-sukuria sensorius pasirinktoms kelių orų stotelėms (KOS).
+## Galimybės
 
-Reikalinga **Home Assistant 2024.11 arba naujesnė** (dėl Reconfigure config flow API).
+- Nereikia nei paskyros, nei API rakto.
+- Galima pridėti bet kiek stotelių; kiekviena tampa atskiru įrenginiu su jūsų pavadinimu.
+- Stotelių sąrašas rūšiuojamas **pagal atstumą nuo jūsų Home Assistant namų vietos** – artimiausios viršuje (iš viso ~165 stotelės).
+- Kiekvienai stotelei: oro ir kelio dangos temperatūra, rasos taškas, vėjo greitis ir kryptis, kritulių tipas ir kiekis, matomumas, kelio danga, sukibimas, įspėjimai ir paskutinio matavimo laikas. Kritulių ir kelio dangos ikonos keičiasi pagal reikšmę.
+- **„Kelio pavojus“** (binary_sensor) automatizacijoms – įjungtas, kai stotelė praneša bet kokį įspėjimą, išskyrus geras sąlygas.
+- Jei stotelė kažko nematuoja, sensorius rodomas kaip **„Unavailable“**, o ne dviprasmiškas „Unknown“.
+- Atspari eismoinfo.lt sutrikimams: paskutinės reikšmės laikomos iki 1 valandos; dingusi stotelė parodoma **Repairs** skydelyje.
+- Parinktys (pavadinimas, atnaujinimo intervalas), perkonfigūravimas (kita stotelė) ir diagnostikos atsisiuntimas.
 
-### Galimybės
+## Duomenų šaltinis
 
-- Prisijungiama prie viešo eismoinfo.lt „weather-conditions“ API (autentifikacijos nereikia).
-- Galima pridėti bet kiek stotelių – kiekvienai sukuriamas atskiras įrenginys (device).
-- Stotelių sąrašas pridedant rūšiuojamas **pagal atstumą nuo jūsų HA namų lokacijos** (jei ji
-  nustatyta), kad artimiausios stotelės būtų sąrašo viršuje, o ne abėcėlės tvarka iš ~165.
-- Kiekvienai stotelei galima nustatyti **savo pavadinimą**, nebūtinai tą, kurį grąžina API.
-- Pavadinimą ir atnaujinimo intervalą bet kada galima pakeisti per integracijos nustatymus
-  (Options); pačią stotelę galima pakeisti per **Reconfigure**.
-- Kiekvienai stotelei sukuriami sensoriai: oro temperatūra, kelio dangos temperatūra, rasos
-  taškas, vėjo greitis (vidutinis/maksimalus) ir kryptis, kritulių tipas ir kiekis, matomumas,
-  kelio dangos būklė, sukibimo koeficientas, įspėjimai ir paskutinio atnaujinimo laikas.
-  Kritulių tipo ir kelio dangos sensorių ikonos keičiasi pagal reikšmę (pvz. sninga/lyja/sausa).
-- **„Kelio pavojus“ (binary_sensor)** – įjungtas, kai stotelė praneša bet kokį įspėjimą, kitokį
-  nei „geros“/„nesudėtingos“ sąlygos – patogu automatizacijoms be teksto sensoriaus parsinimo.
-- Papildomai (išjungti pagal nutylėjimą, nes daugumoje stotelių duomenų nėra): užšalimo taškas ir
-  kelio konstrukcijos temperatūros keliuose gyliuose.
-- Kai stotelė nustoja grąžinti duomenis, apie tai aiškiai pranešama **Repairs** skydelyje (ne
-  vien tylus sensorių pilkėjimas).
-- Palaikomas **diagnostikos eksportas** (Nustatymai → Įrenginiai → stotelė → „Atsisiųsti
-  diagnostiką“) – naudinga pranešant apie klaidas.
+Viešas, be autentifikacijos eismoinfo.lt „weather-conditions“ API. Viena užklausa grąžina visas stoteles, todėl integracija daro vieną bendrą užklausą, nepriklausomai nuo pridėtų stotelių skaičiaus.
 
-### Diegimas
+## Reikalavimai
 
-#### Per Marketplace / HACS (rekomenduojama)
+- Home Assistant 2024.11 arba naujesnė. Integracijos ikonai ir logotipui reikia Home Assistant 2026.3 arba naujesnės (senesnėse veikia, tik be ikonos).
+- Rūšiavimui pagal atstumą – nustatyta namų vieta (**Nustatymai → Sistema → Bendrieji**), nebūtina.
 
-[![Atidaryti HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=tadasburovas&repository=HAEismoInfo&category=integration)
+## Diegimas
 
-1. Atidarykite Marketplace (HACS), susiraskite „Eismo Info“ ir įdiekite.
+### HACS (rekomenduojama)
+
+[![Atidaryti šią saugyklą HACS'e.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=tadasburovas&repository=HAEismoInfo&category=integration)
+
+1. Spauskite mygtuką aukščiau arba atidarykite **HACS** ir susiraskite **Eismo Info**.
+2. Spauskite **Download**.
+3. Perkraukite Home Assistant.
+
+### Rankiniu būdu
+
+1. Nukopijuokite `custom_components/eismoinfo` į savo `config/custom_components/` aplanką.
 2. Perkraukite Home Assistant.
 
-#### Rankiniu būdu
+## Konfigūravimas
 
-1. Nukopijuokite `custom_components/eismoinfo` aplanką į savo HA `config/custom_components/`.
-2. Perkraukite Home Assistant.
+[![Pradėti Eismo Info nustatymą.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=eismoinfo)
 
-### Konfigūravimas
+1. Spauskite mygtuką aukščiau arba eikite į **Nustatymai → Įrenginiai ir paslaugos → Pridėti integraciją** ir ieškokite **Eismo Info**.
+2. Užpildykite laukus:
 
-1. **Nustatymai → Įrenginiai ir paslaugos → Pridėti integraciją** → ieškokite „Eismo Info“.
-2. Pasirinkite norimą stotelę iš sąrašo.
-3. Nebūtina: įveskite savo pavadinimą stotelei (jei paliksite tuščią, bus naudojamas API
-   pavadinimas).
-4. Kartokite žingsnius kiekvienai norimai stotelei.
+   | Laukas | Aprašymas |
+   |---|---|
+   | Stotelė | Kelių orų stotelė, artimiausios viršuje |
+   | Pavadinimas | Nebūtina; jei tuščia – naudojamas stotelės pavadinimas |
 
-Norėdami pervadinti stotelę arba pakeisti atnaujinimo dažnį vėliau, eikite į integracijos kortelę
-→ **Konfigūruoti** (Options). Norėdami pakeisti pačią stotelę (nekeičiant pavadinimo/istorijos),
-naudokite **Reconfigure** (integracijos kortelės meniu ⋮).
+3. Pakartokite kiekvienai norimai stotelei.
 
-> Reconfigure žingsniui reikia Home Assistant **2024.11+**.
+### Parinktys
 
-### Sensoriai
+**Nustatymai → Įrenginiai ir paslaugos → Eismo Info → Konfigūruoti** prie stotelės: pavadinimas ir atnaujinimo intervalas (60–3600 s, numatytasis 300 s).
 
-| Sensorius | Vienetas | Pagal nutylėjimą |
-|---|---|---|
-| Oro temperatūra | °C | ✅ |
-| Kelio dangos temperatūra | °C | ✅ |
-| Rasos taškas | °C | ✅ |
-| Vidutinis / maksimalus vėjo greitis | m/s | ✅ |
-| Vėjo kryptis | – | ✅ |
-| Kritulių tipas / kiekis | – / mm | ✅ |
-| Matomumas | m | ✅ |
-| Kelio danga | – | ✅ |
-| Sukibimo koeficientas | – | ✅ |
-| Įspėjimai | – | ✅ |
-| Paskutinis atnaujinimas | – | ✅ |
-| **Kelio pavojus** (binary_sensor) | on/off | ✅ |
-| Užšalimo taškas | °C | ❌ |
-| Konstrukcijos temperatūra (7–200 cm) | °C | ❌ |
+### Perkonfigūravimas
 
-> **„Unavailable“ vs „Unknown“:** jei konkreti stotelė tiesiog neturi tam tikro matavimo
-> (pvz., dauguma stotelių neturi rasos taško ar konstrukcijos temperatūros jutiklių),
-> atitinkamas sensorius bus rodomas kaip **„Unavailable“** (pilkas, aiškiai matoma priežastis),
-> o ne dviprasmiškas „Unknown“. „Įspėjimų“ sensorius – išimtis: kai stotelė nepraneša jokių
-> įspėjimų, tai yra teisėta, žinoma būsena, o ne trūkstami duomenys.
+Įrašą galima perjungti į kitą stotelę per **Reconfigure** (meniu ⋮) – pavadinimas ir nustatymai išlieka, senos stotelės įrenginys ir entity pašalinami.
 
-> **Eismoinfo.lt sutrikimai:** jei eismoinfo.lt nepasiekiamas, grąžina tuščią ar nepilną
-> sąrašą, stotelė išlaiko paskutines žinomas reikšmes ir lieka prieinama iki **1 valandos**
-> nuo paskutinio sėkmingo atnaujinimo. Tik po to jos sensoriai tampa **„Unavailable“**.
+## Entity
 
-### Pavyzdinė Lovelace kortelė
+| Entity | Tipas | Aprašymas | Pagal nutylėjimą |
+|---|---|---|---|
+| Oro temperatūra | sensor | °C | ✅ |
+| Kelio dangos temperatūra | sensor | °C | ✅ |
+| Rasos taškas | sensor | °C | ✅ |
+| Vidutinis / maksimalus vėjo greitis | sensor | m/s | ✅ |
+| Vėjo kryptis | sensor | Tekstas iš eismoinfo.lt | ✅ |
+| Kritulių tipas | sensor | Tekstas iš eismoinfo.lt | ✅ |
+| Kritulių kiekis | sensor | mm | ✅ |
+| Matomumas | sensor | m | ✅ |
+| Kelio danga | sensor | Tekstas iš eismoinfo.lt (sausa, šlapia, …) | ✅ |
+| Sukibimo koeficientas | sensor | 0–1 | ✅ |
+| Įspėjimai | sensor | Dabartiniai kelio įspėjimai | ✅ |
+| Paskutinis atnaujinimas | sensor | Kada stotelė paskutinį kartą matavo | ✅ |
+| Kelio pavojus | binary_sensor | Įjungtas, kai pranešamas bet koks įspėjimas, išskyrus geras sąlygas | ✅ |
+| Užšalimo taškas | sensor | °C, matuoja nedaug stotelių | ❌ |
+| Konstrukcijos temperatūra 7–200 cm | sensor | °C 7, 20, 50, 80, 110, 140, 170 ir 200 cm gylyje; matuoja nedaug stotelių | ❌ |
+
+## Duomenų atnaujinimas
+
+- Visos stotelės atnaujinamos kartu kas 300 sekundžių pagal nutylėjimą (60–3600 s parinktyse; kai stotelių kelios, galioja trumpiausias intervalas).
+- Jei eismoinfo.lt nepasiekiamas arba grąžina tuščią ar nepilną sąrašą, stotelė iki **1 valandos** išlaiko paskutines reikšmes; tik po to jos entity tampa nepasiekiami.
+- Iš duomenų dingusi stotelė parodoma **Repairs** skydelyje; pranešimas išnyksta savaime, kai ji grįžta.
+
+## Pavyzdžiai
+
+Kortelė (pakeiskite `mano_stotele` į savo entity_id prefiksą):
 
 ```yaml
 type: entities
-title: Kelio stotelė
+title: Kelio orai
 entities:
   - entity: sensor.mano_stotele_air_temperature
   - entity: sensor.mano_stotele_road_surface_temperature
@@ -172,28 +279,67 @@ entities:
   - entity: sensor.mano_stotele_last_update
 ```
 
-(Pakeiskite `mano_stotele` į jūsų stotelės entity_id prefiksą.)
+Pranešimas, kai kelias tampa pavojingas:
 
-### Duomenų šaltinis
+```yaml
+automation:
+  - alias: "Kelio pavojaus įspėjimas"
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.mano_stotele_road_hazard
+        to: "on"
+    actions:
+      - action: notify.notify
+        data:
+          message: "Kelio pavojus: {{ states('sensor.mano_stotele_warnings') }}"
+```
 
-Duomenys imami iš viešo, neautorizuoto eismoinfo.lt API. Integracija naudoja vieną bendrą
-užklausą visoms stotelėms (kas ~5 min pagal nutylėjimą), nepriklausomai nuo to, kiek stotelių
-pridėta Home Assistant'e.
+## Žinomi apribojimai
 
-### Ikonėlė
+- Tik Lietuvos keliai.
+- Daug stotelių matuoja ne viską (rasos taškas, užšalimo taškas, konstrukcijos temperatūros) – tokie entity lieka nepasiekiami.
+- Tekstinės reikšmės (vėjo kryptis, kritulių tipas, kelio danga) pateikiamos lietuviškai, kaip jas grąžina eismoinfo.lt.
+- eismoinfo.lt stotelių duomenis atnaujina maždaug kas 5–10 minučių, todėl trumpesnis intervalas šviežesnių duomenų neduoda.
 
-`custom_components/eismoinfo/brand/icon.png` (256×256, permatomas fonas) – integracijos ikonėlė.
+## Trikčių šalinimas
 
-Nuo Home Assistant **2026.3** custom integracijos gali turėti savo `brand/`
-katalogą tiesiai integracijos aplanke – HA/HACS tokius vietinius vaizdus
-naudoja automatiškai, jokio atskiro PR ar konfigūracijos nereikia. Senesnėse
-HA versijose ikonėlė bus rodoma bendrinė (placeholder), bet tai neturi
-įtakos integracijos veikimui.
+### Stotelė nepasiekiama arba rodoma Repairs skydelyje
 
-Galimi failai kataloge `brand/`: `icon.png`, `icon@2x.png`, `logo.png`,
-`logo@2x.png`, bei tamsios temos variantai `dark_icon.png` / `dark_logo.png`
-(nebūtina).
+Stotelė dingo iš eismoinfo.lt duomenų (priežiūra arba pašalinta iš tinklo). Kai ji grįš, entity atsistatys savaime; kitu atveju per **Reconfigure** pasirinkite kitą stotelę.
 
-### Licencija
+### Derinimo žurnalas
+
+```yaml
+logger:
+  logs:
+    custom_components.eismoinfo: debug
+```
+
+### Diagnostika
+
+**Nustatymai → Įrenginiai ir paslaugos → Eismo Info → ⋮ → Atsisiųsti diagnostiką** prie stotelės ir pridėkite failą prie [pranešimo apie klaidą](https://github.com/tadasburovas/HAEismoInfo/issues).
+
+## Integracijos pašalinimas
+
+1. **Nustatymai → Įrenginiai ir paslaugos → Eismo Info → ⋮ → Ištrinti** kiekvienai stotelei.
+2. Pašalinkite per **HACS** (arba ištrinkite `custom_components/eismoinfo`) ir perkraukite Home Assistant.
+
+## Techninė informacija
+
+<details>
+<summary>Kaip veikia</summary>
+
+- Endpointas: `GET https://eismoinfo.lt/weather-conditions-service` – visų stotelių JSON sąrašas; užklausos parametrus paslauga ignoruoja.
+- Visi įrašai naudoja vieną bendrą coordinator'ių, kuris nepriklauso jokiam vienam įrašui, todėl pašalinus vieną stotelę kitų atnaujinimas nesustoja.
+- Reikšmės gaunamos kaip tekstas arba tušti tekstai ir paverčiamos skaičiais; trūkstamos tampa nepasiekiamos.
+- „Kelio pavojus“ įspėjimų kodus `GS` ir `NMS` (geros / nesudėtingos sąlygos) laiko ne pavojumi.
+
+</details>
+
+## Pakeitimų istorija
+
+Žr. [GitHub Releases](https://github.com/tadasburovas/HAEismoInfo/releases).
+
+## Licencija
 
 [GPL-3.0](LICENSE)
