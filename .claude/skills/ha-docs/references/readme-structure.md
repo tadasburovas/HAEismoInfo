@@ -30,7 +30,7 @@
 ## Removing the integration   (Settings → Devices & services → <Name> → ⋮ → Delete; then remove via HACS)
 ## Technical details          (<details><summary>…</summary> endpoints, protocols, encodings, tools </details>)
 ## Changelog                  (one line: see GitHub Releases link)
-## License
+## License                    ([MIT](LICENSE) – the house default; same licence in every repo)
 ```
 
 Debug logging snippet:

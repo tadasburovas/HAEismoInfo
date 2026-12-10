@@ -171,7 +171,7 @@ See [GitHub Releases](https://github.com/tadasburovas/HAEismoInfo/releases).
 
 ## License
 
-[GPL-3.0](LICENSE)
+[MIT](LICENSE)
 
 ---
 
@@ -342,4 +342,4 @@ logger:
 
 ## Licencija
 
-[GPL-3.0](LICENSE)
+[MIT](LICENSE)
