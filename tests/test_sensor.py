@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 from homeassistant import config_entries
 
+from custom_components.eismoinfo.api import Warning_
 from custom_components.eismoinfo.const import CONF_STATION_ID, DOMAIN
+from custom_components.eismoinfo.sensor import _warnings_attrs, _warnings_state
 
 
 async def test_sensors_created_and_populated(hass, mock_stations_response):
@@ -101,6 +105,38 @@ async def test_warnings_with_no_active_warnings_is_not_unavailable(
             break
     assert warnings_entity_id is not None
     assert hass.states.get(warnings_entity_id).state != "unavailable"
+
+
+def test_long_warnings_state_is_truncated_and_stable():
+    """A snowstorm gives 9 warnings (~420 chars); HA rejects states > 255.
+
+    The state must fit, the full list must stay in an attribute, and the
+    API's shuffled order must not produce a different state.
+    """
+    names = [
+        "Sniegas - silpni krituliai",
+        "Kelio dangos būklė: Šlapia",
+        "Teorinis lijundros rodiklis > 3h",
+        "Ypač sudėtingos meteorologinės sąlygos (II-V lygis)",
+        "Vidutinis 6h snygio intensyvumas > 2,5 mm/h",
+        "Patenkinamos eismo sąlygos",
+        "Teorinis sniego kiekio rodiklis per 24h >= 15cm",
+        "Ypač sudėtingos meteorologinės sąlygos",
+        "Ypač sudėtingos meteorologinės sąlygos (I lygis)",
+    ]
+    station = SimpleNamespace(
+        warnings=[Warning_(code=f"C{i}", name=n) for i, n in enumerate(names)]
+    )
+    shuffled = SimpleNamespace(warnings=list(reversed(station.warnings)))
+
+    state = _warnings_state(station)
+    assert len(state) <= 255
+    assert state.endswith("…")
+    assert state == _warnings_state(shuffled)
+    assert _warnings_attrs(station)["warnings"] == sorted(names)
+
+    short = SimpleNamespace(warnings=[Warning_(code="GS", name="Geros oro sąlygos")])
+    assert _warnings_state(short) == "Geros oro sąlygos"
 
 
 async def test_two_stations_get_independent_devices(hass, mock_stations_response):

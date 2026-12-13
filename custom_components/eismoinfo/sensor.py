@@ -79,15 +79,39 @@ def _road_condition_icon(station: Station) -> str:
     return "mdi:road-variant"
 
 
+# HA refuses states longer than 255 characters (it logs an error and falls
+# back to "unknown"); a station in a snowstorm easily has 8+ warnings.
+_MAX_STATE_LENGTH = 255
+
+
+def _warning_names(station: Station) -> list[str]:
+    # Sorted: the API returns the same warnings in a different order on
+    # every poll, which would otherwise record a "new" state each time.
+    return sorted({w.name for w in station.warnings if w.name})
+
+
 def _warnings_state(station: Station) -> str | None:
-    if not station.warnings:
+    names = _warning_names(station)
+    if not names:
         return None
-    return "; ".join(w.name for w in station.warnings if w.name)
+    state = "; ".join(names)
+    if len(state) <= _MAX_STATE_LENGTH:
+        return state
+    # Keep whole warnings only; the full list is in the "warnings" attribute.
+    kept: list[str] = []
+    for name in names:
+        if len("; ".join([*kept, name, "…"])) > _MAX_STATE_LENGTH:
+            break
+        kept.append(name)
+    if not kept:
+        return names[0][: _MAX_STATE_LENGTH - 1] + "…"
+    return "; ".join([*kept, "…"])
 
 
 def _warnings_attrs(station: Station) -> dict[str, Any]:
     return {
-        "warning_codes": [w.code for w in station.warnings if w.code],
+        "warnings": _warning_names(station),
+        "warning_codes": sorted({w.code for w in station.warnings if w.code}),
     }
 
 
