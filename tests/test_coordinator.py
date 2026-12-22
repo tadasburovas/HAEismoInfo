@@ -8,6 +8,7 @@ import aiohttp
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_time_changed,
@@ -193,3 +194,65 @@ async def test_setup_not_ready_when_api_down(hass, aioclient_mock):
 
     assert entry.state is ConfigEntryState.SETUP_RETRY
     assert "coordinator" not in hass.data.get(DOMAIN, {})
+
+
+async def test_non_json_response_keeps_last_values_and_warns_once(
+    hass, aioclient_mock, stations_payload, freezer, caplog
+):
+    """An HTML error page is an outage like any other, logged once, not per poll."""
+    aioclient_mock.get(API_URL, json=stations_payload)
+    await _add_station(hass, "206")
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(API_URL, text="<html>Maintenance</html>")
+    for _ in range(3):
+        await _poll(hass, freezer, timedelta(minutes=6))
+
+    assert _air_temp_state(hass).state == "16.5"
+    assert caplog.text.count("keeping last known data") == 1
+
+
+async def test_unloaded_entry_does_not_affect_interval_or_repairs(
+    hass, aioclient_mock, stations_payload, freezer
+):
+    """A disabled station must not dictate the interval or raise a Repairs issue."""
+    aioclient_mock.get(API_URL, json=stations_payload)
+    await _add_station(hass, "206")
+    await _add_station(hass, "157")
+    disabled = _entry_for(hass, "206")
+    hass.config_entries.async_update_entry(
+        disabled, options={**disabled.options, CONF_SCAN_INTERVAL: 60}
+    )
+    await hass.async_block_till_done()
+    coordinator = hass.data[DOMAIN]["coordinator"]
+    assert coordinator.update_interval == timedelta(seconds=60)
+
+    await hass.config_entries.async_set_disabled_by(
+        disabled.entry_id, config_entries.ConfigEntryDisabler.USER
+    )
+    await hass.async_block_till_done()
+    assert coordinator.update_interval == timedelta(seconds=300)
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(API_URL, json=[s for s in stations_payload if s["id"] == "157"])
+    await _poll(hass, freezer, STALE_AFTER + timedelta(minutes=6))
+    assert "206" not in coordinator.data
+    issues = ir.async_get(hass)
+    assert issues.async_get_issue(DOMAIN, f"station_unavailable_{disabled.entry_id}") is None
+
+
+async def test_missing_station_raises_repairs_issue(hass, aioclient_mock, stations_payload):
+    """A station absent from the very first response is reported in Repairs."""
+    aioclient_mock.get(API_URL, json=[s for s in stations_payload if s["id"] != "206"])
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_STATION_ID: "206"}, unique_id="206")
+    entry.add_to_hass(hass)
+
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    issues = ir.async_get(hass)
+    issue_id = f"station_unavailable_{entry.entry_id}"
+    assert issues.async_get_issue(DOMAIN, issue_id) is not None
+
+    await hass.config_entries.async_unload(entry.entry_id)
+    assert issues.async_get_issue(DOMAIN, issue_id) is None

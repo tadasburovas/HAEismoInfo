@@ -8,7 +8,11 @@ from homeassistant import config_entries
 
 from custom_components.eismoinfo.api import Warning_
 from custom_components.eismoinfo.const import CONF_STATION_ID, DOMAIN
-from custom_components.eismoinfo.sensor import _warnings_attrs, _warnings_state
+from custom_components.eismoinfo.sensor import (
+    _precipitation_icon,
+    _warnings_attrs,
+    _warnings_state,
+)
 
 
 async def test_sensors_created_and_populated(hass, mock_stations_response):
@@ -152,3 +156,10 @@ async def test_two_stations_get_independent_devices(hass, mock_stations_response
 
     entries = hass.config_entries.async_entries(DOMAIN)
     assert len(entries) == 2
+
+
+def test_precipitation_icon_for_snow():
+    """'Sniegas' (nominative) must match, not only 'sninga' / 'sniego'."""
+    for text in ("Sniegas, silpnas", "Sninga", "Sniego kruopos"):
+        station = SimpleNamespace(precipitation_type=text)
+        assert _precipitation_icon(station) == "mdi:weather-snowy", text

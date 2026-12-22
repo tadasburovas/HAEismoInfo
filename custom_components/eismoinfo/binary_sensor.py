@@ -65,7 +65,8 @@ class EismoInfoRoadHazardBinarySensor(EismoInfoEntity, BinarySensorEntity):
         station = self.station
         if station is None:
             return None
+        # Sorted: the API shuffles the warnings on every poll.
         return {
-            "warnings": [w.name for w in station.warnings if w.name],
-            "warning_codes": [w.code for w in station.warnings if w.code],
+            "warnings": sorted({w.name for w in station.warnings if w.name}),
+            "warning_codes": sorted({w.code for w in station.warnings if w.code}),
         }

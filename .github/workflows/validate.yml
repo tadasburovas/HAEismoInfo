@@ -23,15 +23,24 @@ jobs:
 
   lint-and-test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # pip picks the newest Home Assistant each Python supports:
+        # 3.14 = current release, 3.13 = last one before HA required 3.14.
+        python-version: ["3.13", "3.14"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: ${{ matrix.python-version }}
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements_test.txt
+          # Align transitive packages with the versions Home Assistant pins.
+          constraints=$(python -c "import homeassistant, pathlib; print(pathlib.Path(homeassistant.__path__[0]) / 'package_constraints.txt')")
+          pip install -r requirements_test.txt -c "$constraints" habluetooth
       - name: Ruff
         run: ruff check .
       - name: Pytest

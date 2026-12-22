@@ -93,7 +93,7 @@ def _to_datetime(value: Any) -> datetime | None:
         return None
     try:
         return dt_util.utc_from_timestamp(int(value))
-    except (TypeError, ValueError, OSError):
+    except (TypeError, ValueError, OverflowError, OSError):
         return None
 
 
@@ -171,6 +171,9 @@ class EismoInfoApiClient:
             raise EismoInfoConnectionError("Timeout connecting to eismoinfo.lt") from err
         except aiohttp.ClientError as err:
             raise EismoInfoConnectionError(f"Error connecting to eismoinfo.lt: {err}") from err
+        except ValueError as err:
+            # Not JSON (e.g. an HTML maintenance page served with status 200).
+            raise EismoInfoApiError("Invalid JSON received from eismoinfo.lt") from err
 
         if not isinstance(payload, list):
             raise EismoInfoApiError("Unexpected response format from eismoinfo.lt")

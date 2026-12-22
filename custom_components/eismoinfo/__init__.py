@@ -36,6 +36,8 @@ PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.BINARY_SENSOR]
 #           it outlives any one station's entry, so HA must not tie its
 #           shutdown to whichever entry happened to be set up first.
 #   "unsub_listener": callback removing the coordinator's availability listener
+#   "entries": ids of the currently loaded entries; disabled or unloaded ones
+#           must not influence the scan interval or raise Repairs issues
 #   "lock": asyncio.Lock guarding creation/teardown of the above across the
 #           await points in async_setup_entry/async_unload_entry, so two
 #           entries being set up/unloaded concurrently can't race each other
@@ -53,7 +55,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async with lock:
         coordinator: EismoInfoCoordinator | None = domain_data.get("coordinator")
 
-        created = False
         if coordinator is None:
             # A single shared coordinator is used for all config entries
             # because the upstream API always returns the full list of
@@ -79,7 +80,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 raise ConfigEntryNotReady(
                     f"Could not fetch data from eismoinfo.lt: {coordinator.last_exception}"
                 ) from coordinator.last_exception
-            created = True
         elif (
             not coordinator.last_update_success
             or entry.data[CONF_STATION_ID] not in coordinator.data
@@ -99,11 +99,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
-    if not created:
-        # If we just did the first refresh above, the coordinator listener
-        # (registered on creation) already ran this for every entry. Only
-        # entries joining an already-populated coordinator need it here.
-        _async_check_station_availability(hass)
+    # Any refresh above ran before this entry was registered as loaded, so the
+    # coordinator listener has not checked it yet.
+    _async_check_station_availability(hass)
 
     return True
 
@@ -118,8 +116,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
     if unload_ok:
-        ir.async_delete_issue(hass, DOMAIN, _issue_id(entry))
-
         domain_data = hass.data.get(DOMAIN, {})
         lock: asyncio.Lock = domain_data.setdefault("lock", asyncio.Lock())
 
@@ -128,6 +124,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
             entries: set[str] = domain_data.get("entries", set())
             entries.discard(entry.entry_id)
+            ir.async_delete_issue(hass, DOMAIN, _issue_id(entry))
 
             if not entries:
                 # Last entry removed - stop the shared coordinator for good.
@@ -156,6 +153,16 @@ async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> Non
     await hass.config_entries.async_reload(entry.entry_id)
 
 
+def _loaded_entries(hass: HomeAssistant) -> list[ConfigEntry]:
+    """Return the entries currently using the shared coordinator."""
+    loaded: set[str] = hass.data.get(DOMAIN, {}).get("entries", set())
+    return [
+        entry
+        for entry in hass.config_entries.async_entries(DOMAIN)
+        if entry.entry_id in loaded
+    ]
+
+
 def _async_apply_fastest_scan_interval(
     hass: HomeAssistant, coordinator: EismoInfoCoordinator
 ) -> None:
@@ -163,12 +170,12 @@ def _async_apply_fastest_scan_interval(
 
     Every config entry may request its own scan interval via its options.
     Since all entries share one coordinator, the fastest (smallest) requested
-    interval among all entries is used, clamped to [MIN_SCAN_INTERVAL,
+    interval among all loaded entries is used, clamped to [MIN_SCAN_INTERVAL,
     MAX_SCAN_INTERVAL].
     """
     intervals = [
         entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
-        for entry in hass.config_entries.async_entries(DOMAIN)
+        for entry in _loaded_entries(hass)
     ]
     fastest = min(intervals, default=DEFAULT_SCAN_INTERVAL)
     interval = max(MIN_SCAN_INTERVAL, min(fastest, MAX_SCAN_INTERVAL))
@@ -180,16 +187,14 @@ def _async_remove_stale_devices(hass: HomeAssistant, entry: ConfigEntry) -> None
 
     Device identifiers and entity unique ids are built from the station id, so
     after Reconfigure points the entry at another station, the old station's
-    device (and its entities) would otherwise be left behind. Detaching the
-    entry from such a device removes it and its entities from the registries.
+    device (and its entities) would otherwise be left behind. Removing the
+    device also removes its entities.
     """
     device_registry = dr.async_get(hass)
     current = (DOMAIN, entry.data[CONF_STATION_ID])
     for device in dr.async_entries_for_config_entry(device_registry, entry.entry_id):
         if current not in device.identifiers:
-            device_registry.async_update_device(
-                device.id, remove_config_entry_id=entry.entry_id
-            )
+            device_registry.async_remove_device(device.id)
 
 
 def _issue_id(entry: ConfigEntry) -> str:
@@ -198,7 +203,7 @@ def _issue_id(entry: ConfigEntry) -> str:
 
 
 def _async_check_station_availability(hass: HomeAssistant) -> None:
-    """Raise or clear a Repairs issue for every entry whose station is missing.
+    """Raise or clear a Repairs issue for every loaded entry whose station is missing.
 
     Entities already report as "unavailable" in this case (see
     EismoInfoEntity.available), but that alone is easy to miss. A Repairs
@@ -210,7 +215,7 @@ def _async_check_station_availability(hass: HomeAssistant) -> None:
     if coordinator is None or coordinator.data is None:
         return
 
-    for entry in hass.config_entries.async_entries(DOMAIN):
+    for entry in _loaded_entries(hass):
         station_id = entry.data[CONF_STATION_ID]
         issue_id = _issue_id(entry)
 

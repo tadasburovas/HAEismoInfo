@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 from homeassistant import config_entries
 
+from custom_components.eismoinfo.api import Warning_
+from custom_components.eismoinfo.binary_sensor import EismoInfoRoadHazardBinarySensor
 from custom_components.eismoinfo.const import CONF_STATION_ID, DOMAIN
 
 
@@ -45,3 +49,15 @@ async def test_road_hazard_off_for_missing_warnings(hass, mock_stations_response
 
     assert hazard_entity_id is not None
     assert hass.states.get(hazard_entity_id).state == "off"
+
+
+def test_attributes_do_not_depend_on_api_order():
+    """The API shuffles warnings on every poll; attributes must stay the same."""
+    warnings = [Warning_("KR001", "Lietus"), Warning_("KDB_003", "Kelio danga")]
+    attributes = [
+        EismoInfoRoadHazardBinarySensor.extra_state_attributes.fget(
+            SimpleNamespace(station=SimpleNamespace(warnings=order))
+        )
+        for order in (warnings, warnings[::-1])
+    ]
+    assert attributes[0] == attributes[1]

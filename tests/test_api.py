@@ -73,6 +73,26 @@ async def test_get_stations_empty_payload(hass, aioclient_mock):
         await client.async_get_stations()
 
 
+async def test_get_stations_non_json_response(hass, aioclient_mock):
+    """An HTML error page served with status 200 should raise EismoInfoApiError."""
+    aioclient_mock.get(API_URL, text="<html>Maintenance</html>")
+    client = EismoInfoApiClient(async_get_test_session(hass))
+
+    with pytest.raises(EismoInfoApiError):
+        await client.async_get_stations()
+
+
+async def test_out_of_range_timestamp_is_ignored(hass, aioclient_mock, stations_payload):
+    """One absurd timestamp must not fail the update for every station."""
+    aioclient_mock.get(
+        API_URL, json=[{**stations_payload[0], "surinkimo_data_unix": "9" * 30}]
+    )
+    client = EismoInfoApiClient(async_get_test_session(hass))
+
+    stations = await client.async_get_stations()
+    assert next(iter(stations.values())).collected_at is None
+
+
 def async_get_test_session(hass):
     """Return the shared aiohttp session used by aioclient_mock."""
     from homeassistant.helpers.aiohttp_client import async_get_clientsession

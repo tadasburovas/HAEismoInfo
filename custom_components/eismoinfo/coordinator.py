@@ -37,6 +37,8 @@ class EismoInfoCoordinator(DataUpdateCoordinator[dict[str, Station]]):
         self._client = client
         # When each station was last present in a successful API response.
         self._last_seen: dict[str, datetime] = {}
+        # Whether the ongoing outage was already logged (log once, not per poll).
+        self._outage_logged = False
 
     async def _async_update_data(self) -> dict[str, Station]:
         """Fetch the latest data for all stations.
@@ -70,9 +72,14 @@ class EismoInfoCoordinator(DataUpdateCoordinator[dict[str, Station]]):
                 raise UpdateFailed(
                     f"Error communicating with eismoinfo.lt: {error}"
                 ) from error
-            _LOGGER.warning(
-                "eismoinfo.lt update failed (%s); keeping last known data for up to %s",
-                error,
-                STALE_AFTER,
-            )
+            if not self._outage_logged:
+                self._outage_logged = True
+                _LOGGER.warning(
+                    "eismoinfo.lt update failed (%s); keeping last known data for up to %s",
+                    error,
+                    STALE_AFTER,
+                )
+        elif self._outage_logged:
+            self._outage_logged = False
+            _LOGGER.info("eismoinfo.lt is responding again")
         return data

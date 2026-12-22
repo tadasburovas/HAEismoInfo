@@ -206,6 +206,12 @@ async def test_reconfigure_keeping_same_station_succeeds(hass, mock_stations_res
     assert entry.unique_id == "206"
 
 
+def _device_identifiers(device_registry, entry) -> set[tuple[str, str]]:
+    """Return the identifiers of every device belonging to a config entry."""
+    devices = dr.async_entries_for_config_entry(device_registry, entry.entry_id)
+    return {identifier for device in devices for identifier in device.identifiers}
+
+
 async def test_reconfigure_removes_old_station_device_and_entities(
     hass, mock_stations_response
 ):
@@ -221,7 +227,7 @@ async def test_reconfigure_removes_old_station_device_and_entities(
 
     device_registry = dr.async_get(hass)
     entity_registry = er.async_get(hass)
-    assert device_registry.async_get_device(identifiers={(DOMAIN, "206")}) is not None
+    assert _device_identifiers(device_registry, entry) == {(DOMAIN, "206")}
     assert any(
         e.unique_id.startswith("206_")
         for e in er.async_entries_for_config_entry(entity_registry, entry.entry_id)
@@ -239,8 +245,7 @@ async def test_reconfigure_removes_old_station_device_and_entities(
     )
     await hass.async_block_till_done()
 
-    assert device_registry.async_get_device(identifiers={(DOMAIN, "206")}) is None
-    assert device_registry.async_get_device(identifiers={(DOMAIN, "157")}) is not None
+    assert _device_identifiers(device_registry, entry) == {(DOMAIN, "157")}
     unique_ids = [
         e.unique_id
         for e in er.async_entries_for_config_entry(entity_registry, entry.entry_id)

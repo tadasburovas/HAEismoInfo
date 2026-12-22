@@ -53,7 +53,7 @@ class EismoInfoSensorEntityDescription(SensorEntityDescription):
 # haven't seen yet.
 def _precipitation_icon(station: Station) -> str:
     text = (station.precipitation_type or "").lower()
-    if "sning" in text or "sniego" in text:
+    if "sning" in text or "snieg" in text:
         return "mdi:weather-snowy"
     if "dulksn" in text:
         return "mdi:weather-fog"
