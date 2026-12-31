@@ -1,7 +1,8 @@
 """Fast, quiet repo checks. Prints only problems plus a one-line summary.
 
     python scripts/check.py            # static checks (+ ruff if installed)
-    python scripts/check.py --tests    # also pytest (failures only)
+    python scripts/check.py --tests    # also pytest (failures only); fails if
+                                       # ruff or pytest cannot be run
 
 Uses .venv's interpreter for ruff/pytest when present.
 """
@@ -31,6 +32,11 @@ REQUIRED_MANIFEST = {
 }
 problems: list[str] = []
 warnings: list[str] = []
+
+
+def skipped(message: str) -> None:
+    """Report a check that could not run: a failure if --tests asked for it."""
+    (problems if "--tests" in sys.argv else warnings).append(message)
 
 
 def keys(obj: object, prefix: str = "") -> set[str]:
@@ -139,10 +145,10 @@ def main() -> None:
     elif shutil.which("ruff"):
         run(["ruff", "check", "--quiet", "--output-format=concise", "."], "ruff")
     else:
-        warnings.append("ruff not installed - skipped (CI will run it)")
+        skipped("ruff not installed, NOT run - see /ha-test setup")
     if "--tests" in sys.argv:
         if not (ROOT / "tests").is_dir():
-            warnings.append("no tests/ directory - nothing to run")
+            skipped("no tests/ directory - nothing to run")
         elif has_module(py, "pytest_homeassistant_custom_component"):
             run(
                 [
@@ -163,7 +169,9 @@ def main() -> None:
                 tail=60,
             )
         else:
-            warnings.append("pytest-homeassistant-custom-component missing - see /ha-test setup")
+            skipped(
+                "tests NOT run: pytest-homeassistant-custom-component missing - see /ha-test setup"
+            )
 
     for w in warnings:
         print(f"warn: {w}")

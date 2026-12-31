@@ -10,9 +10,18 @@ description: Set up, run, write or fix tests for this Home Assistant integration
 Single test while iterating: `.venv/Scripts/python -m pytest -q --no-header -x tests/test_x.py::test_y` with `PYTHONPATH=scripts/winshim` on Windows.
 Read only the failing test's traceback; don't open passing test files.
 
-## One-time setup (if check.py warns the harness is missing)
-Windows (PowerShell): `py -3.13 -m venv .venv; .venv\Scripts\python -m pip install -r requirements_test.txt`
-Linux/macOS: `python3.13 -m venv .venv && .venv/bin/pip install -r requirements_test.txt`
+## One-time setup (if check.py says ruff or the tests were NOT run)
+Windows (PowerShell):
+```powershell
+py -3.14 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements_test.txt
+$c = .venv\Scripts\python -c "import homeassistant, pathlib; print(pathlib.Path(homeassistant.__path__[0]) / 'package_constraints.txt')"
+.venv\Scripts\python -m pip install -r requirements_test.txt -c $c habluetooth
+```
+Linux/macOS: the same with `python3.14`, `.venv/bin/python` and `c=$(...)`.
+- Don't skip the second install: it aligns packages with the versions Home Assistant pins. Without it every test fails at setup (`habluetooth.util ... does not have the attribute ...`).
+- Python 3.14, not 3.13: on 3.13 pip silently installs an old Home Assistant.
+
 HA's test harness is POSIX-only; `scripts/winshim/` (fcntl/resource stubs + socket shim) makes it run natively on Windows. If a new HA version breaks the shim, CI on Linux remains the source of truth.
 
 ## Patterns (conftest.py already provides `mock_client`, `config_entry`, `init_integration`, `load_fixture`)
