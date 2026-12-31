@@ -17,10 +17,10 @@ DEFAULT_SCAN_INTERVAL: Final = 300  # seconds
 MIN_SCAN_INTERVAL: Final = 60
 MAX_SCAN_INTERVAL: Final = 3600
 
-# A station keeps its last known values (and stays available) for this long
-# after it was last present in a successful API response. Covers eismoinfo.lt
-# outages, empty or partial responses; only after this does it go unavailable.
+# A measurement older than this is no longer shown as current, whether it got
+# old because eismoinfo.lt is down (or returns an empty or partial list) or
+# because the station itself is stuck and keeps repeating its last reading.
 STALE_AFTER: Final = timedelta(hours=1)
 
-MANUFACTURER: Final = "Lietuvos automobilių kelių direkcija"
+MANUFACTURER: Final = "Via Lietuva"
 MODEL: Final = "Kelių orų stotelė"

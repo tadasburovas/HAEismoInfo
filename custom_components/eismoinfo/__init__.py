@@ -203,7 +203,7 @@ def _issue_id(entry: ConfigEntry) -> str:
 
 
 def _async_check_station_availability(hass: HomeAssistant) -> None:
-    """Raise or clear a Repairs issue for every loaded entry whose station is missing.
+    """Raise or clear a Repairs issue for every loaded entry whose station is missing or stuck.
 
     Entities already report as "unavailable" in this case (see
     EismoInfoEntity.available), but that alone is easy to miss. A Repairs
@@ -219,7 +219,11 @@ def _async_check_station_availability(hass: HomeAssistant) -> None:
         station_id = entry.data[CONF_STATION_ID]
         issue_id = _issue_id(entry)
 
-        if station_id in coordinator.data:
+        if station_id not in coordinator.data:
+            translation_key = "station_unavailable"
+        elif station_id in coordinator.stuck_stations:
+            translation_key = "station_outdated"
+        else:
             ir.async_delete_issue(hass, DOMAIN, issue_id)
             continue
 
@@ -230,6 +234,6 @@ def _async_check_station_availability(hass: HomeAssistant) -> None:
             issue_id,
             is_fixable=False,
             severity=ir.IssueSeverity.WARNING,
-            translation_key="station_unavailable",
+            translation_key=translation_key,
             translation_placeholders={"name": name, "station_id": station_id},
         )

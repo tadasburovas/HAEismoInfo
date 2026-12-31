@@ -8,7 +8,7 @@
 
 Home Assistant custom integration for **Lithuanian road weather stations** (KOS): air and road surface temperature, wind, precipitation, visibility, road condition, grip and road warnings for the stations you choose.
 
-> 🇱🇹 **Lithuania only.** Data comes from the public [eismoinfo.lt](https://eismoinfo.lt) service of the Lithuanian Road Administration (Lietuvos automobilių kelių direkcija) and covers Lithuanian roads only. Unofficial; not affiliated with or endorsed by the Lithuanian Road Administration. Lietuviškai – [žemiau](#lietuviškai).
+> 🇱🇹 **Lithuania only.** Data comes from the public [eismoinfo.lt](https://eismoinfo.lt) service of Via Lietuva (formerly the Lithuanian Road Administration) and covers Lithuanian roads only. Unofficial; not affiliated with or endorsed by Via Lietuva. Lietuviškai – [žemiau](#lietuviškai).
 
 ## Features
 
@@ -18,7 +18,7 @@ Home Assistant custom integration for **Lithuanian road weather stations** (KOS)
 - Sensors per station: air and road surface temperature, dew point, wind speed and direction, precipitation type and amount, visibility, road condition, grip, warnings and last update time. Precipitation and road condition icons follow the value.
 - **Road hazard** binary sensor for automations – on whenever the station reports any warning other than good conditions.
 - Measurements a station does not provide show as **Unavailable**, not an ambiguous "Unknown".
-- Survives eismoinfo.lt outages: last known values are kept for up to 1 hour; a station that disappears from the data is reported in **Repairs**.
+- Survives eismoinfo.lt outages: last known values are kept until they are 1 hour old; a station that disappears from the data or stops measuring is reported in **Repairs**.
 - Options (name, update interval), Reconfigure (switch to another station) and diagnostics download.
 
 ## Data source
@@ -90,8 +90,9 @@ Switch an entry to another station with **Reconfigure** (⋮ menu) – the name 
 ## Data updates
 
 - All stations are fetched together every 300 seconds by default (60–3600 s in Options; with several stations the fastest interval wins).
-- If eismoinfo.lt is down or returns an empty or partial list, a station keeps its last known values for up to **1 hour**; only then do its entities become unavailable.
-- A station missing from the data raises a **Repairs** issue, which clears automatically when it returns.
+- Measurements older than **1 hour** are not shown. If eismoinfo.lt is down or returns an empty or partial list, a station keeps its last known values until then; after that its entities become unavailable.
+- The same applies to a station that is still listed but has stopped measuring. Its Last update sensor stays available and shows when it last measured.
+- A station that is missing from the data or has stopped measuring raises a **Repairs** issue, which clears automatically when it recovers.
 
 ## Examples
 
@@ -134,7 +135,7 @@ automation:
 
 ### A station is unavailable or listed in Repairs
 
-The station stopped appearing in the eismoinfo.lt data (maintenance or removed from the network). Its entities recover automatically when it returns; otherwise use **Reconfigure** to pick another station.
+The station stopped appearing in the eismoinfo.lt data (maintenance or removed from the network), or it is still listed but its last measurement is more than 1 hour old. Its entities recover automatically when it reports again; otherwise use **Reconfigure** to pick another station.
 
 ### Debug logging
 
@@ -179,7 +180,7 @@ See [GitHub Releases](https://github.com/tadasburovas/HAEismoInfo/releases).
 
 Home Assistant integracija **Lietuvos kelių orų stotelėms** (KOS): oro ir kelio dangos temperatūra, vėjas, krituliai, matomumas, kelio danga, sukibimas ir įspėjimai pasirinktoms stotelėms.
 
-> Duomenys imami iš viešos Lietuvos automobilių kelių direkcijos paslaugos [eismoinfo.lt](https://eismoinfo.lt), tik Lietuvos keliai. Neoficiali integracija, nesusijusi su Kelių direkcija.
+> Duomenys imami iš viešos „Via Lietuva“ (buv. Lietuvos automobilių kelių direkcija) paslaugos [eismoinfo.lt](https://eismoinfo.lt), tik Lietuvos keliai. Neoficiali integracija, nesusijusi su „Via Lietuva“.
 
 ## Galimybės
 
@@ -189,7 +190,7 @@ Home Assistant integracija **Lietuvos kelių orų stotelėms** (KOS): oro ir kel
 - Kiekvienai stotelei: oro ir kelio dangos temperatūra, rasos taškas, vėjo greitis ir kryptis, kritulių tipas ir kiekis, matomumas, kelio danga, sukibimas, įspėjimai ir paskutinio matavimo laikas. Kritulių ir kelio dangos ikonos keičiasi pagal reikšmę.
 - **„Kelio pavojus“** (binary_sensor) automatizacijoms – įjungtas, kai stotelė praneša bet kokį įspėjimą, išskyrus geras sąlygas.
 - Jei stotelė kažko nematuoja, sensorius rodomas kaip **„Unavailable“**, o ne dviprasmiškas „Unknown“.
-- Atspari eismoinfo.lt sutrikimams: paskutinės reikšmės laikomos iki 1 valandos; dingusi stotelė parodoma **Repairs** skydelyje.
+- Atspari eismoinfo.lt sutrikimams: paskutinės reikšmės laikomos, kol joms sueina 1 valanda; dingusi arba nustojusi matuoti stotelė parodoma **Repairs** skydelyje.
 - Parinktys (pavadinimas, atnaujinimo intervalas), perkonfigūravimas (kita stotelė) ir diagnostikos atsisiuntimas.
 
 ## Duomenų šaltinis
@@ -261,8 +262,9 @@ Viešas, be autentifikacijos eismoinfo.lt „weather-conditions“ API. Viena u�
 ## Duomenų atnaujinimas
 
 - Visos stotelės atnaujinamos kartu kas 300 sekundžių pagal nutylėjimą (60–3600 s parinktyse; kai stotelių kelios, galioja trumpiausias intervalas).
-- Jei eismoinfo.lt nepasiekiamas arba grąžina tuščią ar nepilną sąrašą, stotelė iki **1 valandos** išlaiko paskutines reikšmes; tik po to jos entity tampa nepasiekiami.
-- Iš duomenų dingusi stotelė parodoma **Repairs** skydelyje; pranešimas išnyksta savaime, kai ji grįžta.
+- Senesni nei **1 valandos** matavimai nerodomi. Jei eismoinfo.lt nepasiekiamas arba grąžina tuščią ar nepilną sąrašą, stotelė iki tol išlaiko paskutines reikšmes; po to jos entity tampa nepasiekiami.
+- Tas pats galioja stotelei, kuri vis dar yra sąraše, bet nustojo matuoti. Jos sensorius „Paskutinis atnaujinimas“ lieka pasiekiamas ir rodo, kada ji matavo paskutinį kartą.
+- Iš duomenų dingusi arba nustojusi matuoti stotelė parodoma **Repairs** skydelyje; pranešimas išnyksta savaime, kai ji vėl teikia duomenis.
 
 ## Pavyzdžiai
 
@@ -305,7 +307,7 @@ automation:
 
 ### Stotelė nepasiekiama arba rodoma Repairs skydelyje
 
-Stotelė dingo iš eismoinfo.lt duomenų (priežiūra arba pašalinta iš tinklo). Kai ji grįš, entity atsistatys savaime; kitu atveju per **Reconfigure** pasirinkite kitą stotelę.
+Stotelė dingo iš eismoinfo.lt duomenų (priežiūra arba pašalinta iš tinklo) arba vis dar yra sąraše, bet paskutinis jos matavimas senesnis nei 1 valanda. Kai ji vėl teiks duomenis, entity atsistatys savaime; kitu atveju per **Reconfigure** pasirinkite kitą stotelę.
 
 ### Derinimo žurnalas
 

@@ -44,6 +44,9 @@ class EismoInfoSensorEntityDescription(SensorEntityDescription):
     # "warnings" is the one exception: None there just means "no active
     # warnings right now", a real and legitimate value - not missing data.
     unavailable_when_none: bool = True
+    # "last_update" stays available when the measurement is too old to show:
+    # it is the one sensor that tells the user since when.
+    available_when_outdated: bool = False
 
 
 # Lithuanian precipitation/road-condition text isn't a confirmed closed
@@ -247,6 +250,7 @@ SENSOR_DESCRIPTIONS: tuple[EismoInfoSensorEntityDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda s: s.collected_at,
         attrs_fn=_station_attrs,
+        available_when_outdated=True,
     ),
     EismoInfoSensorEntityDescription(
         key="freezing_point",
@@ -292,6 +296,7 @@ class EismoInfoSensor(EismoInfoEntity, SensorEntity):
         super().__init__(coordinator, entry)
         self.entity_description = description
         self._attr_unique_id = f"{self._station_id}_{description.key}"
+        self._available_when_outdated = description.available_when_outdated
 
     @property
     def native_value(self) -> Any:

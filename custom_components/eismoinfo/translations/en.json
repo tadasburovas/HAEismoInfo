@@ -46,6 +46,10 @@
     "station_unavailable": {
       "title": "Station \"{name}\" is no longer reporting data",
       "description": "Station \"{name}\" (ID {station_id}) is no longer present in the eismoinfo.lt API response. The station may be temporarily down or may have been removed from the network. Its sensors will show as \"unavailable\" until it starts reporting data again - this issue will clear automatically."
+    },
+    "station_outdated": {
+      "title": "Station \"{name}\" has stopped measuring",
+      "description": "eismoinfo.lt still lists station \"{name}\" (ID {station_id}), but its latest measurement is more than an hour old. To avoid showing old values as current, its sensors will show as \"unavailable\" until the station sends a new measurement - this issue will clear automatically. The \"Last update\" sensor shows when it last measured."
     }
   },
   "entity": {

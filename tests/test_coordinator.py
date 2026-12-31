@@ -9,6 +9,7 @@ from homeassistant import config_entries
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_time_changed,
@@ -22,14 +23,14 @@ from custom_components.eismoinfo.const import (
     STALE_AFTER,
 )
 
+from .common import measured_at
+
 
 async def _add_station(hass, station_id: str) -> None:
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
-    await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_STATION_ID: station_id}
-    )
+    await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_STATION_ID: station_id})
     await hass.async_block_till_done()
 
 
@@ -46,9 +47,7 @@ async def _poll(hass, freezer, delta: timedelta) -> None:
     await hass.async_block_till_done()
 
 
-async def test_outage_keeps_values_until_stale(
-    hass, aioclient_mock, stations_payload, freezer
-):
+async def test_outage_keeps_values_until_stale(hass, aioclient_mock, stations_payload, freezer):
     """Empty/failed responses keep last values; unavailable only after STALE_AFTER."""
     aioclient_mock.get(API_URL, json=stations_payload)
     await _add_station(hass, "206")
@@ -67,16 +66,69 @@ async def test_outage_keeps_values_until_stale(
     await _poll(hass, freezer, STALE_AFTER)
     assert _air_temp_state(hass).state == "unavailable"
 
+    # A total outage is not any one station's fault: no Repairs issue.
+    entry = _entry_for(hass, "206")
+    issue_id = f"station_unavailable_{entry.entry_id}"
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
+
     # API recovers.
     aioclient_mock.clear_requests()
-    aioclient_mock.get(API_URL, json=stations_payload)
+    aioclient_mock.get(API_URL, json=measured_at(stations_payload))
     await _poll(hass, freezer, timedelta(minutes=6))
     assert _air_temp_state(hass).state == "16.5"
 
 
-async def test_reload_refreshes_stale_coordinator(
-    hass, aioclient_mock, stations_payload
+async def test_stuck_station_is_unavailable_and_reported(
+    hass, aioclient_mock, stations_payload, freezer
 ):
+    """A station that keeps repeating an old measurement must not look current."""
+    aioclient_mock.get(API_URL, json=stations_payload)
+    await _add_station(hass, "206")
+    await _add_station(hass, "157")
+    stuck, other = _entry_for(hass, "206"), _entry_for(hass, "157")
+    issues = ir.async_get(hass)
+    issue_id = f"station_unavailable_{stuck.entry_id}"
+    last_update = _entry_state(hass, stuck, "_last_update").state
+
+    async def poll_with_206_stuck(delta: timedelta) -> None:
+        now = dt_util.utcnow() + delta
+        aioclient_mock.clear_requests()
+        aioclient_mock.get(
+            API_URL,
+            json=[s for s in stations_payload if s["id"] == "206"]
+            + measured_at([s for s in stations_payload if s["id"] != "206"], now),
+        )
+        await _poll(hass, freezer, delta)
+
+    # Still recent enough.
+    await poll_with_206_stuck(timedelta(minutes=50))
+    assert _entry_air_temp(hass, stuck).state == "16.5"
+    assert issues.async_get_issue(DOMAIN, issue_id) is None
+
+    # Too old, although the API still lists the station.
+    await poll_with_206_stuck(timedelta(minutes=11))
+    assert _entry_air_temp(hass, stuck).state == "unavailable"
+    assert _entry_state(hass, stuck, "_road_hazard").state == "unavailable"
+    assert _entry_state(hass, stuck, "_last_update").state == last_update
+    assert issues.async_get_issue(DOMAIN, issue_id).translation_key == "station_outdated"
+    assert _entry_air_temp(hass, other).state == "17.4"
+
+    # The station measures again.
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(API_URL, json=measured_at(stations_payload))
+    await _poll(hass, freezer, timedelta(minutes=6))
+    assert _entry_air_temp(hass, stuck).state == "16.5"
+    assert issues.async_get_issue(DOMAIN, issue_id) is None
+
+
+async def test_station_without_timestamp_is_trusted(hass, aioclient_mock, stations_payload):
+    """An unknown measurement time must not hide the values."""
+    aioclient_mock.get(API_URL, json=[{**s, "surinkimo_data_unix": None} for s in stations_payload])
+    await _add_station(hass, "206")
+    assert _air_temp_state(hass).state == "16.5"
+
+
+async def test_reload_refreshes_stale_coordinator(hass, aioclient_mock, stations_payload):
     """Reloading an entry must refetch when the station is missing from the data."""
     aioclient_mock.get(API_URL, json=stations_payload)
     await _add_station(hass, "206")
@@ -86,8 +138,7 @@ async def test_reload_refreshes_stale_coordinator(
     del coordinator.data["157"]
 
     entry = next(
-        e for e in hass.config_entries.async_entries(DOMAIN)
-        if e.data[CONF_STATION_ID] == "157"
+        e for e in hass.config_entries.async_entries(DOMAIN) if e.data[CONF_STATION_ID] == "157"
     )
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
@@ -95,15 +146,20 @@ async def test_reload_refreshes_stale_coordinator(
     assert "157" in hass.data[DOMAIN]["coordinator"].data
 
 
-def _entry_air_temp(hass, entry):
-    """Return the air temperature state of one specific station entry."""
+def _entry_state(hass, entry, suffix: str):
+    """Return the state of one entity of one specific station entry."""
     registry = er.async_get(hass)
     entity_id = next(
         e.entity_id
         for e in er.async_entries_for_config_entry(registry, entry.entry_id)
-        if e.entity_id.endswith("_air_temperature")
+        if e.unique_id.endswith(suffix)
     )
     return hass.states.get(entity_id)
+
+
+def _entry_air_temp(hass, entry):
+    """Return the air temperature state of one specific station entry."""
+    return _entry_state(hass, entry, "_air_temperature")
 
 
 def _entry_for(hass, station_id: str):
@@ -116,8 +172,7 @@ def _entry_for(hass, station_id: str):
 
 def _payload_with_temp(stations_payload, station_id: str, temp: str):
     return [
-        {**s, "oro_temperatura": temp} if s["id"] == station_id else s
-        for s in stations_payload
+        {**s, "oro_temperatura": temp} if s["id"] == station_id else s for s in stations_payload
     ]
 
 
@@ -163,9 +218,7 @@ async def test_options_change_keeps_other_station_polling(
     assert _entry_air_temp(hass, other).state == "4.4"
 
 
-async def test_last_entry_unload_shuts_coordinator_down(
-    hass, aioclient_mock, stations_payload
-):
+async def test_last_entry_unload_shuts_coordinator_down(hass, aioclient_mock, stations_payload):
     """Unloading the final entry drops and shuts down the shared coordinator."""
     aioclient_mock.get(API_URL, json=stations_payload)
     await _add_station(hass, "206")

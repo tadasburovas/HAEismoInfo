@@ -2,12 +2,19 @@
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
+import aiohttp
 from homeassistant import config_entries
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.eismoinfo import async_unload_entry
 from custom_components.eismoinfo.const import (
+    API_URL,
     CONF_CUSTOM_NAME,
     CONF_SCAN_INTERVAL,
     CONF_STATION_ID,
@@ -77,10 +84,6 @@ async def test_user_flow_duplicate_station_aborts(hass, mock_stations_response):
 
 async def test_user_flow_cannot_connect(hass, aioclient_mock):
     """A connection error while listing stations should abort the flow."""
-    import aiohttp
-
-    from custom_components.eismoinfo.const import API_URL
-
     aioclient_mock.get(API_URL, exc=aiohttp.ClientConnectionError("boom"))
 
     result = await hass.config_entries.flow.async_init(
@@ -184,9 +187,7 @@ async def test_reconfigure_keeping_same_station_succeeds(hass, mock_stations_res
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
-    await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_STATION_ID: "206"}
-    )
+    await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_STATION_ID: "206"})
     entry = hass.config_entries.async_entries(DOMAIN)[0]
 
     reconfigure_result = await hass.config_entries.flow.async_init(
@@ -206,22 +207,75 @@ async def test_reconfigure_keeping_same_station_succeeds(hass, mock_stations_res
     assert entry.unique_id == "206"
 
 
+async def _start_reconfigure(hass, entry):
+    return await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": config_entries.SOURCE_RECONFIGURE, "entry_id": entry.entry_id},
+    )
+
+
+async def test_changes_reload_the_entry_once(hass, mock_stations_response, caplog):
+    """Reconfigure and options must not reload twice (listener + explicit reload)."""
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_STATION_ID: "206"}, unique_id="206")
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    with patch(
+        "custom_components.eismoinfo.async_unload_entry", wraps=async_unload_entry
+    ) as unload:
+        flow = await _start_reconfigure(hass, entry)
+        await hass.config_entries.flow.async_configure(flow["flow_id"], {CONF_STATION_ID: "157"})
+        await hass.async_block_till_done()
+        assert unload.call_count == 1
+
+        # Both the title and the options change here.
+        flow = await hass.config_entries.options.async_init(entry.entry_id)
+        await hass.config_entries.options.async_configure(
+            flow["flow_id"], {CONF_CUSTOM_NAME: "Naujas", CONF_SCAN_INTERVAL: 120}
+        )
+        await hass.async_block_till_done()
+        assert unload.call_count == 2
+
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.title == "Naujas"
+    device_registry = dr.async_get(hass)
+    (device,) = dr.async_entries_for_config_entry(device_registry, entry.entry_id)
+    assert device.name == "Naujas"
+    assert "has an update listener" not in caplog.text
+
+
+async def test_reconfigure_while_waiting_to_retry_setup(hass, aioclient_mock, stations_payload):
+    """An entry that is not loaded has no update listener, but must still reload."""
+    aioclient_mock.get(API_URL, exc=aiohttp.ClientConnectionError("boom"))
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_STATION_ID: "206"}, unique_id="206")
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(API_URL, json=stations_payload)
+    flow = await _start_reconfigure(hass, entry)
+    await hass.config_entries.flow.async_configure(flow["flow_id"], {CONF_STATION_ID: "157"})
+    await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.LOADED
+    assert _device_identifiers(dr.async_get(hass), entry) == {(DOMAIN, "157")}
+
+
 def _device_identifiers(device_registry, entry) -> set[tuple[str, str]]:
     """Return the identifiers of every device belonging to a config entry."""
     devices = dr.async_entries_for_config_entry(device_registry, entry.entry_id)
     return {identifier for device in devices for identifier in device.identifiers}
 
 
-async def test_reconfigure_removes_old_station_device_and_entities(
-    hass, mock_stations_response
-):
+async def test_reconfigure_removes_old_station_device_and_entities(hass, mock_stations_response):
     """After switching stations the old station's device/entities must be gone."""
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
-    await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_STATION_ID: "206"}
-    )
+    await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_STATION_ID: "206"})
     await hass.async_block_till_done()
     entry = hass.config_entries.async_entries(DOMAIN)[0]
 
@@ -247,8 +301,7 @@ async def test_reconfigure_removes_old_station_device_and_entities(
 
     assert _device_identifiers(device_registry, entry) == {(DOMAIN, "157")}
     unique_ids = [
-        e.unique_id
-        for e in er.async_entries_for_config_entry(entity_registry, entry.entry_id)
+        e.unique_id for e in er.async_entries_for_config_entry(entity_registry, entry.entry_id)
     ]
     assert unique_ids
     assert not any(u.startswith("206_") for u in unique_ids)

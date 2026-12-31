@@ -7,7 +7,13 @@ from math import asin, cos, radians, sin, sqrt
 from typing import Any
 
 import voluptuous as vol
-from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigEntryState,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlow,
+)
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
@@ -228,11 +234,20 @@ class EismoInfoConfigFlow(_EismoInfoFlowMixin, ConfigFlow, domain=DOMAIN):
                     await self.async_set_unique_id(station_id)
                     self._abort_if_unique_id_configured()
 
-                return self.async_update_reload_and_abort(
+                # Not async_update_reload_and_abort(): a loaded entry has an
+                # update listener that already reloads it when it changes, so
+                # that helper would reload twice (and HA logs a warning).
+                self.hass.config_entries.async_update_entry(
                     reconfigure_entry,
                     unique_id=station_id,
-                    data_updates={CONF_STATION_ID: station_id},
+                    data={**reconfigure_entry.data, CONF_STATION_ID: station_id},
                 )
+                if reconfigure_entry.state is not ConfigEntryState.LOADED:
+                    # No listener yet, e.g. the entry is waiting to retry setup.
+                    self.hass.config_entries.async_schedule_reload(
+                        reconfigure_entry.entry_id
+                    )
+                return self.async_abort(reason="reconfigure_successful")
 
         current_station_id = reconfigure_entry.data[CONF_STATION_ID]
         schema = vol.Schema(
@@ -285,16 +300,18 @@ class EismoInfoOptionsFlow(OptionsFlow):
                 # (which would leave the device/Repairs text blank).
                 errors["base"] = "name_required"
             else:
+                options = {
+                    CONF_CUSTOM_NAME: custom_name,
+                    CONF_SCAN_INTERVAL: user_input[CONF_SCAN_INTERVAL],
+                }
+                # Title and options in one update, so that the update listener
+                # reloads the entry once; the options saved by
+                # async_create_entry() below are then no longer a change.
                 self.hass.config_entries.async_update_entry(
-                    self.config_entry, title=custom_name
+                    self.config_entry, title=custom_name, options=options
                 )
 
-                return self.async_create_entry(
-                    data={
-                        CONF_CUSTOM_NAME: custom_name,
-                        CONF_SCAN_INTERVAL: user_input[CONF_SCAN_INTERVAL],
-                    }
-                )
+                return self.async_create_entry(data=options)
 
             current_name = user_input[CONF_CUSTOM_NAME]
             current_interval = user_input[CONF_SCAN_INTERVAL]

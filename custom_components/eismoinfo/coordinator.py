@@ -15,6 +15,17 @@ from .const import DEFAULT_SCAN_INTERVAL, DOMAIN, STALE_AFTER
 _LOGGER = logging.getLogger(__name__)
 
 
+def is_outdated(station: Station) -> bool:
+    """Return True if the station's measurement is too old to show as current.
+
+    A station without a timestamp is trusted: its age is simply not known.
+    """
+    return (
+        station.collected_at is not None
+        and dt_util.utcnow() - station.collected_at >= STALE_AFTER
+    )
+
+
 class EismoInfoCoordinator(DataUpdateCoordinator[dict[str, Station]]):
     """Coordinator that fetches all weather stations in a single request.
 
@@ -37,6 +48,10 @@ class EismoInfoCoordinator(DataUpdateCoordinator[dict[str, Station]]):
         self._client = client
         # When each station was last present in a successful API response.
         self._last_seen: dict[str, datetime] = {}
+        # Stations the last successful response listed with an outdated
+        # measurement. Kept apart from is_outdated(), which is also true for
+        # every station during an outage - and that is not the station's fault.
+        self.stuck_stations: set[str] = set()
         # Whether the ongoing outage was already logged (log once, not per poll).
         self._outage_logged = False
 
@@ -54,6 +69,10 @@ class EismoInfoCoordinator(DataUpdateCoordinator[dict[str, Station]]):
         except EismoInfoApiError as err:
             fresh = {}
             error = err
+        else:
+            self.stuck_stations = {
+                station_id for station_id, station in fresh.items() if is_outdated(station)
+            }
 
         for station_id in fresh:
             self._last_seen[station_id] = now

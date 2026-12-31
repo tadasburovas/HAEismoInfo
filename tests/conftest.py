@@ -20,8 +20,13 @@ def auto_enable_custom_integrations(enable_custom_integrations):
 
 @pytest.fixture(name="stations_payload")
 def stations_payload_fixture() -> list[dict]:
-    """Return the raw JSON payload for a small set of stations."""
-    return json.loads((FIXTURES_DIR / "weather-conditions.json").read_text(encoding="utf-8"))
+    """Return the raw JSON payload for a small set of stations, measured just now."""
+    # Imported here: pytest_plugins above must be loaded before homeassistant.
+    from .common import measured_at
+
+    return measured_at(
+        json.loads((FIXTURES_DIR / "weather-conditions.json").read_text(encoding="utf-8"))
+    )
 
 
 @pytest.fixture(name="mock_stations_response")

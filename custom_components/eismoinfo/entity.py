@@ -8,7 +8,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .api import Station
 from .const import CONF_CUSTOM_NAME, CONF_STATION_ID, DOMAIN, MANUFACTURER, MODEL
-from .coordinator import EismoInfoCoordinator
+from .coordinator import EismoInfoCoordinator, is_outdated
 
 
 def resolve_device_name(entry: ConfigEntry) -> str:
@@ -25,6 +25,9 @@ class EismoInfoEntity(CoordinatorEntity[EismoInfoCoordinator]):
     """Base class for all EismoInfo entities, tied to one station/config entry."""
 
     _attr_has_entity_name = True
+
+    # Set to True by an entity that still makes sense for an old measurement.
+    _available_when_outdated = False
 
     def __init__(
         self, coordinator: EismoInfoCoordinator, entry: ConfigEntry
@@ -49,5 +52,10 @@ class EismoInfoEntity(CoordinatorEntity[EismoInfoCoordinator]):
 
     @property
     def available(self) -> bool:
-        """Return True if the coordinator succeeded and this station is present."""
-        return super().available and self.station is not None
+        """Return True if this station has a measurement recent enough to show."""
+        if not super().available:
+            return False
+        station = self.station
+        if station is None:
+            return False
+        return self._available_when_outdated or not is_outdated(station)

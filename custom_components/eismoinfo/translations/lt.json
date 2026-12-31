@@ -46,6 +46,10 @@
     "station_unavailable": {
       "title": "Stotelė „{name}“ nebegrąžina duomenų",
       "description": "Stotelė „{name}“ (ID {station_id}) daugiau nebėra grąžinama eismoinfo.lt API atsakyme. Stotelė galėjo laikinai sugesti arba būti pašalinta iš tinklo. Jos sensoriai bus rodomi kaip „nepasiekiami“, kol stotelė vėl pradės teikti duomenis – šis pranešimas dings automatiškai."
+    },
+    "station_outdated": {
+      "title": "Stotelė „{name}“ nustojo matuoti",
+      "description": "Stotelė „{name}“ (ID {station_id}) vis dar yra eismoinfo.lt sąraše, bet paskutinis jos matavimas senesnis nei valanda. Kad senos reikšmės nebūtų rodomos kaip dabartinės, jos sensoriai bus „nepasiekiami“, kol stotelė atsiųs naują matavimą – šis pranešimas dings automatiškai. Kada ji matavo paskutinį kartą, rodo sensorius „Paskutinis atnaujinimas“."
     }
   },
   "entity": {
